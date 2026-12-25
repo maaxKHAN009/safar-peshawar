@@ -1,0 +1,18 @@
+{
+  "name": "Safar Peshawar — Local Experience AI Agent",
+  "short_name": "Safar Peshawar",
+  "description": "Multi-step AI agent for planning and replanning family and local days in Peshawar.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eff1f5",
+  "theme_color": "#1f2430",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
