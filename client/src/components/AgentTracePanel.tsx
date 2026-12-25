@@ -2,63 +2,50 @@ import { AgentTraceStep } from '@shared/types';
 
 interface AgentTracePanelProps {
   trace: AgentTraceStep[];
-  title: string;
   mode: string;
   modelUsed: string;
 }
 
-export function AgentTracePanel({ trace, title, mode, modelUsed }: AgentTracePanelProps) {
+export function AgentTracePanel({ trace, mode, modelUsed }: AgentTracePanelProps) {
   return (
-    <div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '12px',
-          marginBottom: '16px',
-        }}
-      >
-        <div>
-          <h3>{title}</h3>
-          <p className="sub-note--paper">
-            Every planning step, tool call, offer verification, self-correction, and human approval gate executed by the agent.
-          </p>
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+        <h3>How Safar built and checked your plan</h3>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <span className="status-tag status-tag--cobalt">Engine: {mode}</span>
-          <span className="status-tag">Model: {modelUsed}</span>
+          <span className="tag tag--accent">
+            {mode === 'vertex-ai' ? 'Google Cloud Vertex AI' : 'Local verification mode'}
+          </span>
+          <span className="tag">{modelUsed}</span>
         </div>
       </div>
 
-      <div className="trace-list">
+      <div className="clean-list">
         {trace.map((step) => {
-          const tagClass =
-            step.phase === 'self_correction'
-              ? 'status-tag--error'
-              : step.phase === 'approval_gate'
-                ? 'status-tag--amber'
-                : step.phase === 'tool_result'
-                  ? 'status-tag--green'
-                  : 'status-tag--cobalt';
+          const badgeClass =
+            step.phase === 'approval_gate'
+              ? 'tag tag--warn'
+              : step.phase === 'self_correction'
+                ? 'tag tag--error'
+                : 'tag tag--accent';
 
           return (
-            <div key={`${step.step}-${step.title}`} className="trace-row">
-              <div className="trace-step-num num">#{String(step.step).padStart(2, '0')}</div>
-              <div>
-                <span className={`status-tag ${tagClass}`}>{step.phase.replace('_', ' ')}</span>
-                {step.toolName && <div className="trace-code">{step.toolName}</div>}
+            <div key={`${step.step}-${step.title}`} className="trace-item">
+              <span className="num" style={{ fontWeight: 600, color: 'var(--color-muted)' }}>
+                {step.step}
+              </span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <strong>{step.title}</strong>
+                  <span className={badgeClass}>{step.phase.replace('_', ' ')}</span>
+                </div>
+                <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-ink-2)' }}>
+                  {step.outputSummary}
+                </span>
+                {step.toolName && <span className="mono-note">{step.toolName}</span>}
               </div>
-              <div>
-                <strong>{step.title}</strong>
-                <div style={{ marginTop: '4px', fontSize: 'var(--text-sm)' }}>{step.outputSummary}</div>
-                {step.inputSummary && <div className="trace-code">Input: {step.inputSummary}</div>}
-                {step.reasoning && <div className="trace-code">Reason: {step.reasoning}</div>}
-              </div>
-              <div className="num" style={{ textAlign: 'end', fontSize: 'var(--text-xs)' }}>
-                {typeof step.durationMs === 'number' ? `${step.durationMs} ms` : '—'}
-              </div>
+              <span className="mono-note num">
+                {typeof step.durationMs === 'number' ? `${step.durationMs} ms` : ''}
+              </span>
             </div>
           );
         })}

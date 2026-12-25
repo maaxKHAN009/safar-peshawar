@@ -4,31 +4,33 @@ export interface UiCopy {
   dir: 'ltr' | 'rtl';
   brand: string;
   heroTitle: string;
-  heroLead: string;
-  runTestBtn: string;
-  planCustomBtn: string;
-  planningLabel: string;
+  heroSub: string;
   promptLabel: string;
+  planBtn: string;
+  planningBtn: string;
+  demoBtn: string;
+  editDetails: string;
+  hideDetails: string;
   budgetLabel: string;
   dayLabel: string;
-  startZoneLabel: string;
+  startAreaLabel: string;
   adultsLabel: string;
   childrenLabel: string;
-  seniorsLabel: string;
+  eldersLabel: string;
   startTimeLabel: string;
   endTimeLabel: string;
-  tabPlans: string;
-  tabReplan: string;
-  tabTrace: string;
-  tabData: string;
-  approvePlanA: string;
-  approvePlanB: string;
-  approvedBanner: string;
-  disruptionTitle: string;
-  triggerOfficialTestBtn: string;
-  replanningLabel: string;
-  approveReplanBtn: string;
-  replanApprovedBanner: string;
+  tabPlan: string;
+  tabHow: string;
+  tabPlaces: string;
+  confirmQuestion: string;
+  confirmBtn: string;
+  confirmedTitle: string;
+  rainQuestion: string;
+  rainBtn: string;
+  replanningBtn: string;
+  customDisruption: string;
+  confirmReplanBtn: string;
+  replanConfirmed: string;
   footerLeft: string;
   footerRight: string;
 }
@@ -37,106 +39,109 @@ export const COPY: Record<SupportedLanguage, UiCopy> = {
   en: {
     dir: 'ltr',
     brand: 'Safar Peshawar',
-    heroTitle: 'Plan a day in Peshawar.',
-    heroLead:
-      'Multi-step AI agent that checks local hours, travel times, Bogo offers, and live weather, compares two routes, and replans midday.',
-    runTestBtn: 'Run Rs 8,000 Family Test',
-    planCustomBtn: 'Plan Custom Day',
-    planningLabel: 'Agent running tools...',
-    promptLabel: 'Describe your Peshawar day (English, Urdu, or Pashto)',
+    heroTitle: 'Plan your day in Peshawar',
+    heroSub: 'Tell us your budget and who is coming. We compare two local plans and adjust if the weather changes.',
+    promptLabel: 'What kind of day are you planning?',
+    planBtn: 'Plan my day',
+    planningBtn: 'Planning your day...',
+    demoBtn: 'Try Rs 8,000 family demo',
+    editDetails: 'Edit budget & group',
+    hideDetails: 'Hide details',
     budgetLabel: 'Budget (PKR)',
-    dayLabel: 'Day of week',
-    startZoneLabel: 'Starting area',
+    dayLabel: 'Day',
+    startAreaLabel: 'Starting area',
     adultsLabel: 'Adults',
-    childrenLabel: 'Young children',
-    seniorsLabel: 'Elders (low walk)',
-    startTimeLabel: 'Start time',
-    endTimeLabel: 'End time',
-    tabPlans: 'Compare Plans',
-    tabReplan: 'Midday Replan',
-    tabTrace: 'Agent Trace',
-    tabData: 'Mock Data (24 Venues)',
-    approvePlanA: 'Approve & Lock Plan A',
-    approvePlanB: 'Approve & Lock Plan B',
-    approvedBanner: 'Plan locked by human approval. Ready for midday disruption test.',
-    disruptionTitle: 'Midday Disruption & Live Replan Console',
-    triggerOfficialTestBtn: 'Trigger Midday Rain + Early Venue Closure (12:45)',
-    replanningLabel: 'Rebuilding afternoon...',
-    approveReplanBtn: 'Approve Updated Afternoon',
-    replanApprovedBanner: 'Updated rain-safe afternoon approved and locked.',
-    footerLeft: 'GDG Peshawar BuildSprint 2026 — Category 4: AI Agents for Local Experiences',
-    footerRight: 'Mock local data only — Weather via Open-Meteo — Vertex AI Agent Platform',
+    childrenLabel: 'Children',
+    eldersLabel: 'Elders (easy walk)',
+    startTimeLabel: 'Start',
+    endTimeLabel: 'End',
+    tabPlan: 'Your plan',
+    tabHow: 'How it decided',
+    tabPlaces: 'Local places & offers',
+    confirmQuestion: 'Ready to lock this plan?',
+    confirmBtn: 'Confirm this plan',
+    confirmedTitle: 'Plan confirmed',
+    rainQuestion: 'Did plans change halfway through the day?',
+    rainBtn: 'Simulate rain & early closure (12:45)',
+    replanningBtn: 'Rebuilding afternoon...',
+    customDisruption: 'Customize change',
+    confirmReplanBtn: 'Confirm updated plan',
+    replanConfirmed: 'Updated rain-safe plan confirmed',
+    footerLeft: 'Safar Peshawar · GDG Peshawar BuildSprint 2026',
+    footerRight: 'Mock local data · Live weather via Open-Meteo',
   },
   ur: {
     dir: 'rtl',
     brand: 'سفر پشاور',
-    heroTitle: 'پشاور میں اپنا دن ترتیب دیں۔',
-    heroLead:
-      'ملٹی اسٹیپ اے آئی ایجنٹ جو پشاور کے مقامات، اوقات، مقامی آفرز اور موسم چیک کر کے دو مکمل پلان بناتا اور بارش میں ری پلان کرتا ہے۔',
-    runTestBtn: 'فیملی آف 5 (8,000 روپے) ٹیسٹ چلائیں',
-    planCustomBtn: 'اپنا دن پلان کریں',
-    planningLabel: 'ایجنٹ ٹولز چلا رہا ہے...',
-    promptLabel: 'پشاور کے دن کی تفصیل لکھیں (اردو، پشتو یا انگریزی)',
+    heroTitle: 'پشاور میں اپنا دن پلان کریں',
+    heroSub: 'اپنا بجٹ اور فیملی کی تفصیل بتائیں۔ ہم دو بہتر پلان بنائیں گے اور بارش ہونے پر فوراً بدل دیں گے۔',
+    promptLabel: 'آپ کیسا دن گزارنا چاہتے ہیں؟',
+    planBtn: 'میرا دن پلان کریں',
+    planningBtn: 'پلان تیار ہو رہا ہے...',
+    demoBtn: '8,000 روپے فیملی ڈیمو',
+    editDetails: 'بجٹ اور افراد بدلیں',
+    hideDetails: 'تفصیل چھپائیں',
     budgetLabel: 'بجٹ (روپے)',
     dayLabel: 'دن',
-    startZoneLabel: 'شروع کا علاقہ',
-    adultsLabel: 'بالغ افراد',
-    childrenLabel: 'چھوٹے بچے',
-    seniorsLabel: 'بزرگ (کم پیدل چلنا)',
-    startTimeLabel: 'آغاز کا وقت',
-    endTimeLabel: 'اختتام کا وقت',
-    tabPlans: 'دونوں پلان کا موازنہ',
-    tabReplan: 'دوپہر کا ری پلان',
-    tabTrace: 'ایجنٹ کے مراحل',
-    tabData: 'مقامی ڈیٹا (24 مقامات)',
-    approvePlanA: 'پلان A منظور کریں',
-    approvePlanB: 'پلان B منظور کریں',
-    approvedBanner: 'پلان منظور ہو گیا۔ اب دوپہر کی بارش اور بندش کا ٹیسٹ چلائیں۔',
-    disruptionTitle: 'دوپہر کی تبدیلی اور لائیو ری پلان',
-    triggerOfficialTestBtn: 'دوپہر 12:45 پر بارش اور اگلی جگہ جلد بند ہونے کا ٹیسٹ',
-    replanningLabel: 'دوپہر کا نیا پلان بن رہا ہے...',
-    approveReplanBtn: 'نیا پلان منظور کریں',
-    replanApprovedBanner: 'بارش سے محفوظ نیا پلان منظور ہو گیا ہے۔',
-    footerLeft: 'جی ڈی جی پشاور بلڈ سپرنٹ 2026 — کیٹیگری 4: لوکل ایکسپیریئنسز ایجنٹ',
-    footerRight: 'فرضی مقامی ڈیٹا — اوپن میٹیو لائیو موسم — ورٹیکس اے آئی',
+    startAreaLabel: 'شروع کا علاقہ',
+    adultsLabel: 'بالغ',
+    childrenLabel: 'بچے',
+    eldersLabel: 'بزرگ (آسان چہل قدمی)',
+    startTimeLabel: 'آغاز',
+    endTimeLabel: 'اختتام',
+    tabPlan: 'آپ کا پلان',
+    tabHow: 'فیصلہ کیسے ہوا',
+    tabPlaces: 'مقامی جگہیں اور آفرز',
+    confirmQuestion: 'کیا یہ پلان پکا کریں؟',
+    confirmBtn: 'پلان کنفرم کریں',
+    confirmedTitle: 'پلان کنفرم ہو گیا',
+    rainQuestion: 'اگر دوپہر کو بارش ہو یا کوئی جگہ بند ہو جائے؟',
+    rainBtn: 'بارش اور جلد بندش ٹیسٹ کریں (12:45)',
+    replanningBtn: 'نیا پلان بن رہا ہے...',
+    customDisruption: 'تبدیلی خود سیٹ کریں',
+    confirmReplanBtn: 'نیا پلان کنفرم کریں',
+    replanConfirmed: 'بارش سے محفوظ نیا پلان کنفرم ہو گیا',
+    footerLeft: 'سفر پشاور · جی ڈی جی پشاور بلڈ سپرنٹ 2026',
+    footerRight: 'فرضی مقامی ڈیٹا · لائیو موسم اوپن میٹیو سے',
   },
   ps: {
     dir: 'rtl',
     brand: 'سفر پېښور',
-    heroTitle: 'په پېښور کې خپله ورځ پلان کړئ.',
-    heroLead:
-      'ځیرک ایجنټ چې د پېښور سیمه ییز ځایونه، وختونه، تخفیفونه او ژوندۍ هوا ګوري، دوه بشپړ پلانونه پرتله کوي او په باران کې یې بدلوي.',
-    runTestBtn: 'د ۵ کسانو کورنۍ (۸۰۰۰ روپۍ) ټیسټ',
-    planCustomBtn: 'خپل پلان جوړ کړئ',
-    planningLabel: 'ایجنټ وسیلې کاروي...',
-    promptLabel: 'د پېښور ورځې غوښتنه ولیکئ (پښتو، اردو یا انګلیسي)',
+    heroTitle: 'په پېښور کې خپله ورځ پلان کړئ',
+    heroSub: 'خپله بودیجه او د کورنۍ کسان وټاکئ. موږ دوه ښه پلانونه جوړوو او د باران په صورت کې یې بدلوو.',
+    promptLabel: 'تاسو کومه ورځ پلان کوئ؟',
+    planBtn: 'زما ورځ پلان کړه',
+    planningBtn: 'پلان جوړیږي...',
+    demoBtn: '۸۰۰۰ روپۍ کورنۍ ډیمو',
+    editDetails: 'بودیجه او کسان بدل کړئ',
+    hideDetails: 'تفصیل پټ کړئ',
     budgetLabel: 'بودیجه (روپۍ)',
     dayLabel: 'ورځ',
-    startZoneLabel: 'د پیل سیمه',
+    startAreaLabel: 'د پیل سیمه',
     adultsLabel: 'لویان',
     childrenLabel: 'ماشومان',
-    seniorsLabel: 'مشر (لږ تګ راتګ)',
-    startTimeLabel: 'د پیل وخت',
-    endTimeLabel: 'د پای وخت',
-    tabPlans: 'د پلانونو پرتله',
-    tabReplan: 'د غرمې بیا پلان',
-    tabTrace: 'د ایجنټ ګامونه',
-    tabData: 'سیمه ییز معلومات (۲۴ ځایونه)',
-    approvePlanA: 'پلان A تایید کړئ',
-    approvePlanB: 'پلان B تایید کړئ',
-    approvedBanner: 'پلان تایید شو. اوس د غرمې باران او ژر تړلو ټیسټ وچلوئ.',
-    disruptionTitle: 'د غرمې بدلون او ژوندی بیا پلان',
-    triggerOfficialTestBtn: 'په ۱۲:۴۵ باران او د بل ځای ژر تړل ټیسټ کړئ',
-    replanningLabel: 'ماسپښین بیا پلان کیږي...',
-    approveReplanBtn: 'نوی پلان تایید کړئ',
-    replanApprovedBanner: 'د باران خوندي نوی پلان تایید او خوندي شو.',
-    footerLeft: 'GDG Peshawar BuildSprint 2026 — څلورمه برخه: سیمه ییزې تجربې',
-    footerRight: 'فرضي سیمه ییز معلومات — Open-Meteo هوا — Vertex AI',
+    eldersLabel: 'مشران (آسان تګ)',
+    startTimeLabel: 'پیل',
+    endTimeLabel: 'پای',
+    tabPlan: 'ستاسو پلان',
+    tabHow: 'پرېکړه څنګه وشوه',
+    tabPlaces: 'ځایونه او تخفیفونه',
+    confirmQuestion: 'ایا دا پلان تایید کړو؟',
+    confirmBtn: 'پلان تایید کړئ',
+    confirmedTitle: 'پلان تایید شو',
+    rainQuestion: 'که غرمه باران وشي یا یو ځای ژر وتړل شي؟',
+    rainBtn: 'باران او ژر تړل ټیسټ کړئ (۱۲:۴۵)',
+    replanningBtn: 'ماسپښین بیا پلان کیږي...',
+    customDisruption: 'بدلون وټاکئ',
+    confirmReplanBtn: 'نوی پلان تایید کړئ',
+    replanConfirmed: 'د باران خوندي پلان تایید شو',
+    footerLeft: 'سفر پېښور · GDG Peshawar BuildSprint 2026',
+    footerRight: 'فرضي سیمه ییز معلومات · ژوندۍ هوا Open-Meteo',
   },
 };
 
 export const OFFICIAL_PROMPTS: Record<SupportedLanguage, string> = {
-  en: 'A family of five has Rs 8,000 for Saturday in Peshawar. Two are young children, and a grandparent cannot walk far. Build two complete timed plans around local businesses and offers.',
-  ur: 'پانچ افراد کی فیملی کے پاس ہفتہ کے دن پشاور گھومنے کے لیے 8,000 روپے ہیں۔ دو چھوٹے بچے ہیں اور دادا جان زیادہ پیدل نہیں چل سکتے۔ مقامی آفرز کے ساتھ دو مکمل پلان بنائیں۔',
-  ps: 'د پینځو کسانو یوه کورنۍ د شنبې ورځې لپاره په پېښور کې ۸۰۰۰ روپۍ لري. دوه واړه ماشومان دي او نیکه ډېر مزل نشي کولی. د سیمه ییزو تخفیفونو سره دوه بشپړ پلانونه جوړ کړئ.',
+  en: 'Family of 5 with Rs 8,000 for Saturday in Peshawar. Two young kids and a grandparent who cannot walk far.',
+  ur: 'پانچ افراد کی فیملی، ہفتہ کو پشاور میں 8,000 روپے کا بجٹ۔ دو چھوٹے بچے اور دادا جان جو زیادہ پیدل نہیں چل سکتے۔',
+  ps: 'د ۵ کسانو کورنۍ، شنبې ورځې لپاره په پېښور کې ۸۰۰۰ روپۍ. دوه ماشومان او نیکه چې ډېر مزل نشي کولی.',
 };

@@ -27,7 +27,7 @@ export function PeshawarMap({ stops, allVenues, planTitle, isRaining }: Peshawar
     });
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
+      attribution: '&copy; OpenStreetMap',
       maxZoom: 18,
     }).addTo(map);
 
@@ -55,36 +55,36 @@ export function PeshawarMap({ stops, allVenues, planTitle, isRaining }: Peshawar
         const coords: [number, number] = [stop.lat, stop.lng];
         latLngs.push(coords);
 
-        const modClass =
+        const pinMod =
           stop.status === 'completed'
-            ? ' wayfind-marker--completed'
+            ? ' safar-pin--done'
             : stop.status === 'replaced'
-              ? ' wayfind-marker--replaced'
+              ? ' safar-pin--updated'
               : '';
 
         const icon = L.divIcon({
           className: '',
-          html: `<div class="wayfind-marker${modClass}">${stop.stopNumber}</div>`,
+          html: `<div class="safar-pin${pinMod}">${stop.stopNumber}</div>`,
           iconSize: [30, 30],
           iconAnchor: [15, 15],
         });
 
         const offerLine = stop.offerApplied
-          ? `<br/><strong>Offer:</strong> ${stop.offerApplied.title} (-Rs ${stop.offerApplied.savingsPkr})`
+          ? `<br/>Saved Rs ${stop.offerApplied.savingsPkr}`
           : '';
 
         L.marker(coords, { icon })
           .bindPopup(
-            `<strong>#${stop.stopNumber} ${stop.venueName}</strong><br/>` +
+            `<strong>${stop.stopNumber}. ${stop.venueName}</strong><br/>` +
               `${stop.arrivalTime} – ${stop.departureTime} (${stop.zone})<br/>` +
-              `Net: Rs ${stop.netCostPkr.toLocaleString()} | ${stop.indoor ? 'Indoor' : 'Outdoor'}${offerLine}`
+              `Rs ${stop.netCostPkr.toLocaleString()}${offerLine}`
           )
           .addTo(group);
       });
 
       if (latLngs.length >= 2) {
         L.polyline(latLngs, {
-          color: isRaining ? '#2d5bff' : '#1b202c',
+          color: '#1c7c6c',
           weight: 3,
           dashArray: isRaining ? '6 6' : undefined,
         }).addTo(group);
@@ -99,16 +99,12 @@ export function PeshawarMap({ stops, allVenues, planTitle, isRaining }: Peshawar
         latLngs.push(coords);
         L.circleMarker(coords, {
           radius: 6,
-          color: '#1b202c',
+          color: '#ffffff',
           weight: 2,
-          fillColor: v.indoor ? '#2d5bff' : '#e5a93c',
+          fillColor: '#1c7c6c',
           fillOpacity: 0.9,
         })
-          .bindPopup(
-            `<strong>${v.name}</strong><br/>${v.zone} (${v.openingHour}–${v.closingHour})<br/>${
-              v.indoor ? 'Indoor & Rain-safe' : 'Outdoor'
-            } | Walking: ${v.walkingDemand}`
-          )
+          .bindPopup(`<strong>${v.name}</strong><br/>${v.zone}`)
           .addTo(group);
       });
       map.fitBounds(L.latLngBounds(latLngs), { padding: [28, 28], maxZoom: 13 });
@@ -116,32 +112,14 @@ export function PeshawarMap({ stops, allVenues, planTitle, isRaining }: Peshawar
   }, [stops, allVenues, isRaining]);
 
   return (
-    <div className="map-frame">
-      <div className="map-header">
+    <div className="map-card">
+      <div className="map-top">
         <span>{planTitle}</span>
         <span style={{ whiteSpace: 'nowrap' }}>
-          {stops.length > 0 ? `${stops.length} timed stops` : `${allVenues.length} Peshawar mock venues`}
+          {stops.length > 0 ? `${stops.length} stops` : 'Peshawar'}
         </span>
       </div>
-      <div ref={containerRef} className="map-canvas" aria-label="Interactive Peshawar route map" />
-      <div className="map-legend">
-        <span className="legend-item">
-          <span className="swatch swatch--ink" />
-          Planned stop
-        </span>
-        <span className="legend-item">
-          <span className="swatch swatch--green" />
-          Completed (locked)
-        </span>
-        <span className="legend-item">
-          <span className="swatch swatch--cobalt" />
-          Rain-safe replacement
-        </span>
-        <span className="legend-item">
-          <span className="swatch swatch--amber" />
-          Outdoor venue
-        </span>
-      </div>
+      <div ref={containerRef} className="map-canvas" aria-label="Peshawar route map" />
     </div>
   );
 }

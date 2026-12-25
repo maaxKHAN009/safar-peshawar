@@ -1,16 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
-  CheckCircle2,
+  Check,
   CloudRain,
-  Compass,
-  Cpu,
-  Database,
-  GitCompare,
   Mic,
   MicOff,
-  Play,
-  RefreshCw,
-  ShieldCheck,
+  SlidersHorizontal,
   Sun,
 } from 'lucide-react';
 import {
@@ -40,19 +34,19 @@ const ZONES: PeshawarZone[] = [
 
 const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
-type ActiveTab = 'plans' | 'replan' | 'trace' | 'data';
+type ViewMode = 'plan' | 'how' | 'places';
 
 export function App() {
   const [lang, setLang] = useState<SupportedLanguage>('en');
   const copy = COPY[lang];
 
-  const [health, setHealth] = useState<{ aiMode: string; model: string; location: string } | null>(null);
   const [liveWeather, setLiveWeather] = useState<WeatherSnapshot | null>(null);
   const [venues, setVenues] = useState<Venue[]>([]);
   const [offers, setOffers] = useState<LocalOffer[]>([]);
 
-  // Request Form State (pre-populated with official Category 4 Family Day values)
+  // Simple Planner Inputs (pre-loaded for instant 1-click use)
   const [prompt, setPrompt] = useState(OFFICIAL_PROMPTS.en);
+  const [showDetails, setShowDetails] = useState(false);
   const [budgetPkr, setBudgetPkr] = useState(8000);
   const [dayOfWeek, setDayOfWeek] = useState('Saturday');
   const [dateIso, setDateIso] = useState('2026-12-26');
@@ -63,36 +57,32 @@ export function App() {
   const [children, setChildren] = useState(2);
   const [seniors, setSeniors] = useState(1);
 
-  // Voice Input State (Web Speech API)
+  // Voice
   const [recording, setRecording] = useState(false);
 
-  // Agent Results & Workflow State
+  // Results
   const [loadingPlan, setLoadingPlan] = useState(false);
   const [loadingReplan, setLoadingReplan] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [lastRequest, setLastRequest] = useState<PlanRequest | null>(null);
   const [planResult, setPlanResult] = useState<PlanResponse | null>(null);
-  const [viewingPlanId, setViewingPlanId] = useState<'planA' | 'planB'>('planA');
-  const [approvedPlanId, setApprovedPlanId] = useState<'planA' | 'planB' | null>(null);
+  const [selectedPlanId, setSelectedPlanId] = useState<'planA' | 'planB'>('planA');
+  const [confirmedPlanId, setConfirmedPlanId] = useState<'planA' | 'planB' | null>(null);
 
-  // Midday Disruption Controls
+  // Midday Change Controls (collapsed unless user clicks Customize)
+  const [showCustomDisruption, setShowCustomDisruption] = useState(false);
   const [disruptionTime, setDisruptionTime] = useState('12:45');
   const [completedStopCount, setCompletedStopCount] = useState(2);
   const [rainStarted, setRainStarted] = useState(true);
   const [earlyClosureVenueId, setEarlyClosureVenueId] = useState('');
   const [earlyClosureTime, setEarlyClosureTime] = useState('13:00');
   const [replanResult, setReplanResult] = useState<ReplanResponse | null>(null);
-  const [replanApproved, setReplanApproved] = useState(false);
+  const [replanConfirmed, setReplanConfirmed] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('plans');
+  const [viewMode, setViewMode] = useState<ViewMode>('plan');
 
   useEffect(() => {
-    fetch('/api/health')
-      .then((r) => r.json())
-      .then((d) => setHealth(d))
-      .catch(() => {});
-
     fetch('/api/weather')
       .then((r) => r.json())
       .then((d) => setLiveWeather(d))
@@ -120,7 +110,7 @@ export function App() {
       (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
 
     if (!SpeechRec) {
-      setErrorMsg('Browser speech recognition is unavailable in this browser. Please type your request.');
+      setErrorMsg('Voice input is not supported in this browser. Please type your request.');
       return;
     }
 
@@ -128,33 +118,26 @@ export function App() {
     const recognition = new (SpeechRec as any)();
     recognition.lang = lang === 'en' ? 'en-PK' : 'ur-PK';
     recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-
     setRecording(true);
     setErrorMsg(null);
 
     recognition.onresult = (event: { results: { 0: { 0: { transcript: string } } } }) => {
-      const transcript = event.results[0][0].transcript;
-      setPrompt(transcript);
+      setPrompt(event.results[0][0].transcript);
       setRecording(false);
     };
-    recognition.onerror = () => {
-      setRecording(false);
-    };
-    recognition.onend = () => {
-      setRecording(false);
-    };
+    recognition.onerror = () => setRecording(false);
+    recognition.onend = () => setRecording(false);
     recognition.start();
   }
 
-  async function executePlan(customReq?: PlanRequest) {
+  async function runPlan(override?: PlanRequest) {
     setLoadingPlan(true);
     setErrorMsg(null);
     setReplanResult(null);
-    setReplanApproved(false);
-    setApprovedPlanId(null);
+    setReplanConfirmed(false);
+    setConfirmedPlanId(null);
 
-    const payload: PlanRequest = customReq ?? {
+    const payload: PlanRequest = override ?? {
       prompt: prompt.trim() || OFFICIAL_PROMPTS[lang],
       language: lang,
       budgetPkr: Number(budgetPkr),
@@ -180,32 +163,25 @@ export function App() {
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || `Request failed (${res.status})`);
-      }
+      if (!res.ok) throw new Error(data.error || 'Could not create plan.');
 
       const typed = data as PlanResponse;
       setLastRequest(payload);
       setPlanResult(typed);
       setLiveWeather(typed.weather);
-      setViewingPlanId(typed.comparison.recommendedPlanId);
+      setSelectedPlanId(typed.comparison.recommendedPlanId);
 
-      // Pre-select Stop 3 as the early-closing venue for the official midday test
-      const recPlan =
-        typed.comparison.recommendedPlanId === 'planA' ? typed.planA : typed.planB;
-      if (recPlan.stops[2]) {
-        setEarlyClosureVenueId(recPlan.stops[2].venueId);
-      }
-
-      setActiveTab('plans');
+      const recPlan = typed.comparison.recommendedPlanId === 'planA' ? typed.planA : typed.planB;
+      if (recPlan.stops[2]) setEarlyClosureVenueId(recPlan.stops[2].venueId);
+      setViewMode('plan');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to run planning agent.');
+      setErrorMsg(err instanceof Error ? err.message : 'Something went wrong.');
     } finally {
       setLoadingPlan(false);
     }
   }
 
-  function handleRunOfficialTest() {
+  function handleFamilyDemo() {
     setBudgetPkr(8000);
     setDayOfWeek('Saturday');
     setDateIso('2026-12-26');
@@ -217,7 +193,7 @@ export function App() {
     setSeniors(1);
     setPrompt(OFFICIAL_PROMPTS[lang]);
 
-    executePlan({
+    runPlan({
       prompt: OFFICIAL_PROMPTS[lang],
       language: lang,
       budgetPkr: 8000,
@@ -237,43 +213,35 @@ export function App() {
     });
   }
 
-  function handleApprovePlan(planId: 'planA' | 'planB') {
-    setApprovedPlanId(planId);
-    setViewingPlanId(planId);
+  function handleConfirmPlan() {
+    setConfirmedPlanId(selectedPlanId);
     if (planResult) {
-      const picked = planId === 'planA' ? planResult.planA : planResult.planB;
-      if (picked.stops[2]) {
-        setEarlyClosureVenueId(picked.stops[2].venueId);
-      }
+      const picked = selectedPlanId === 'planA' ? planResult.planA : planResult.planB;
+      if (picked.stops[2]) setEarlyClosureVenueId(picked.stops[2].venueId);
     }
-    setActiveTab('replan');
   }
 
-  async function handleRunReplan(overrideOfficial?: boolean) {
+  async function handleReplan(useDefaultMiddayTest: boolean) {
     if (!planResult || !lastRequest) return;
-    const chosenId = approvedPlanId ?? viewingPlanId;
-    const chosenPlan = chosenId === 'planA' ? planResult.planA : planResult.planB;
+    const activeId = confirmedPlanId ?? selectedPlanId;
+    const chosenPlan = activeId === 'planA' ? planResult.planA : planResult.planB;
 
-    const targetClosureId = overrideOfficial
+    const targetVenue = useDefaultMiddayTest
       ? chosenPlan.stops[2]?.venueId ?? earlyClosureVenueId
       : earlyClosureVenueId;
-    const targetClosureTime = overrideOfficial ? '13:00' : earlyClosureTime;
-    const targetTime = overrideOfficial ? '12:45' : disruptionTime;
-    const targetCompleted = overrideOfficial ? 2 : completedStopCount;
-    const targetRain = overrideOfficial ? true : rainStarted;
 
-    if (overrideOfficial) {
-      setApprovedPlanId(chosenId);
+    if (useDefaultMiddayTest) {
+      setConfirmedPlanId(activeId);
       setDisruptionTime('12:45');
       setCompletedStopCount(2);
       setRainStarted(true);
-      setEarlyClosureVenueId(targetClosureId);
+      setEarlyClosureVenueId(targetVenue);
       setEarlyClosureTime('13:00');
     }
 
     setLoadingReplan(true);
     setErrorMsg(null);
-    setReplanApproved(false);
+    setReplanConfirmed(false);
 
     try {
       const res = await fetch('/api/replan', {
@@ -283,61 +251,62 @@ export function App() {
           originalRequest: lastRequest,
           approvedPlan: chosenPlan,
           disruption: {
-            currentTime: targetTime,
-            completedStopCount: targetCompleted,
-            rainStarted: targetRain,
-            earlyClosureVenueId: targetClosureId || undefined,
-            earlyClosureTime: targetClosureId ? targetClosureTime : undefined,
+            currentTime: useDefaultMiddayTest ? '12:45' : disruptionTime,
+            completedStopCount: useDefaultMiddayTest ? 2 : completedStopCount,
+            rainStarted: useDefaultMiddayTest ? true : rainStarted,
+            earlyClosureVenueId: targetVenue || undefined,
+            earlyClosureTime: targetVenue
+              ? useDefaultMiddayTest
+                ? '13:00'
+                : earlyClosureTime
+              : undefined,
           },
         }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || `Replan failed (${res.status})`);
-      }
+      if (!res.ok) throw new Error(data.error || 'Could not rebuild plan.');
 
       const typed = data as ReplanResponse;
       setReplanResult(typed);
       setLiveWeather(typed.weather);
-      setActiveTab('replan');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to run replan agent.');
+      setErrorMsg(err instanceof Error ? err.message : 'Something went wrong.');
     } finally {
       setLoadingReplan(false);
     }
   }
 
-  const activePlanForMap =
-    activeTab === 'replan' && replanResult
-      ? replanResult.replannedItinerary
-      : planResult
-        ? viewingPlanId === 'planA'
-          ? planResult.planA
-          : planResult.planB
-        : null;
+  const totalPeople = Number(adults) + Number(children) + Number(seniors);
+  const displayedPlan = replanResult
+    ? replanResult.replannedItinerary
+    : planResult
+      ? selectedPlanId === 'planA'
+        ? planResult.planA
+        : planResult.planB
+      : null;
 
-  const activeTrace =
-    replanResult && activeTab === 'replan'
-      ? replanResult.trace
-      : replanResult
-        ? [...(planResult?.trace ?? []), ...replanResult.trace.map((t, idx) => ({ ...t, step: (planResult?.trace.length ?? 0) + idx + 1 }))]
-        : planResult?.trace ?? [];
+  const combinedTrace = replanResult
+    ? [
+        ...(planResult?.trace ?? []),
+        ...replanResult.trace.map((t, idx) => ({
+          ...t,
+          step: (planResult?.trace.length ?? 0) + idx + 1,
+        })),
+      ]
+    : planResult?.trace ?? [];
 
   return (
     <div className="app-shell" dir={copy.dir}>
       <header className="topbar">
         <div className="container topbar-inner">
           <a href="#top" className="brand-mark">
-            <span className="brand-swatch" aria-hidden="true" />
+            <span className="brand-dot" aria-hidden="true" />
             <span>{copy.brand}</span>
           </a>
 
-          <div className="topbar-controls">
+          <div className="topbar-right">
             {liveWeather && (
-              <div
-                className={`weather-plate ${liveWeather.isRaining ? 'weather-plate--rain' : ''}`}
-                title={liveWeather.advisory}
-              >
+              <div className={`weather-pill ${liveWeather.isRaining ? 'weather-pill--rain' : ''}`}>
                 {liveWeather.isRaining ? (
                   <CloudRain size={15} aria-hidden="true" />
                 ) : (
@@ -348,14 +317,7 @@ export function App() {
               </div>
             )}
 
-            {health && (
-              <div className="engine-badge" title={`Model: ${health.model} (${health.location})`}>
-                <Cpu size={14} aria-hidden="true" />
-                <span>{health.aiMode === 'vertex-ai' ? 'Vertex AI Live' : 'Local Tools Mode'}</span>
-              </div>
-            )}
-
-            <div className="lang-group" role="group" aria-label="Language selector">
+            <div className="lang-switch" role="group" aria-label="Language">
               {(['en', 'ur', 'ps'] as SupportedLanguage[]).map((code) => (
                 <button
                   key={code}
@@ -371,62 +333,58 @@ export function App() {
         </div>
       </header>
 
-      <main id="top">
-        <section className="hero-stage">
-          <div className="container hero-grid">
-            <div className="hero-copy">
+      <main id="top" className="container main-wrap">
+        <section className="hero-split">
+          <div className="hero-left">
+            <div className="hero-heading-group">
               <h1 className="hero-title">{copy.heroTitle}</h1>
-              <p className="hero-lead">{copy.heroLead}</p>
+              <p className="hero-sub">{copy.heroSub}</p>
+            </div>
 
-              <div className="hero-actions">
+            {errorMsg && (
+              <div className="error-alert" role="alert">
+                {errorMsg}
+              </div>
+            )}
+
+            <div className="card request-card">
+              <div className="prompt-field">
+                <label htmlFor="plan-prompt">{copy.promptLabel}</label>
+                <div className="prompt-input-wrap">
+                  <textarea
+                    id="plan-prompt"
+                    className="prompt-textarea"
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className={`mic-btn ${recording ? 'mic-btn--active' : ''}`}
+                    onClick={handleVoiceInput}
+                    aria-label={recording ? 'Stop voice input' : 'Speak your plan'}
+                  >
+                    {recording ? <MicOff size={18} /> : <Mic size={18} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="summary-chips">
+                <span className="info-chip num">Rs {budgetPkr.toLocaleString()}</span>
+                <span className="info-chip num">{totalPeople} people</span>
+                <span className="info-chip">{dayOfWeek}</span>
+                <span className="info-chip">{startZone}</span>
                 <button
                   type="button"
-                  className="btn btn--primary"
-                  onClick={handleRunOfficialTest}
-                  disabled={loadingPlan}
+                  className="text-link-btn"
+                  onClick={() => setShowDetails((v) => !v)}
                 >
-                  <Play size={16} aria-hidden="true" />
-                  {loadingPlan ? copy.planningLabel : copy.runTestBtn}
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => executePlan()}
-                  disabled={loadingPlan}
-                >
-                  <Compass size={16} aria-hidden="true" />
-                  {copy.planCustomBtn}
+                  <SlidersHorizontal size={14} aria-hidden="true" />
+                  {showDetails ? copy.hideDetails : copy.editDetails}
                 </button>
               </div>
 
-              {errorMsg && (
-                <div className="error-banner" role="alert">
-                  {errorMsg}
-                </div>
-              )}
-
-              <div className="planner-panel">
-                <div className="field">
-                  <label htmlFor="plan-prompt">{copy.promptLabel}</label>
-                  <div className="prompt-row">
-                    <textarea
-                      id="plan-prompt"
-                      value={prompt}
-                      onChange={(e) => setPrompt(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className={`icon-btn ${recording ? 'icon-btn--recording' : ''}`}
-                      onClick={handleVoiceInput}
-                      aria-label={recording ? 'Stop voice input' : 'Speak request'}
-                      title="Speak request (English / Urdu)"
-                    >
-                      {recording ? <MicOff size={18} /> : <Mic size={18} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="form-grid">
+              {showDetails && (
+                <div className="details-drawer">
                   <div className="field">
                     <label htmlFor="budget-input">{copy.budgetLabel}</label>
                     <input
@@ -447,29 +405,22 @@ export function App() {
                       onChange={(e) => setDayOfWeek(e.target.value)}
                     >
                       {DAYS.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
+                        <option key={d} value={d}>{d}</option>
                       ))}
                     </select>
                   </div>
                   <div className="field">
-                    <label htmlFor="zone-select">{copy.startZoneLabel}</label>
+                    <label htmlFor="zone-select">{copy.startAreaLabel}</label>
                     <select
                       id="zone-select"
                       value={startZone}
                       onChange={(e) => setStartZone(e.target.value as PeshawarZone)}
                     >
                       {ZONES.map((z) => (
-                        <option key={z} value={z}>
-                          {z}
-                        </option>
+                        <option key={z} value={z}>{z}</option>
                       ))}
                     </select>
                   </div>
-                </div>
-
-                <div className="form-grid">
                   <div className="field">
                     <label htmlFor="adults-input">{copy.adultsLabel}</label>
                     <input
@@ -493,7 +444,7 @@ export function App() {
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="seniors-input">{copy.seniorsLabel}</label>
+                    <label htmlFor="seniors-input">{copy.eldersLabel}</label>
                     <input
                       id="seniors-input"
                       type="number"
@@ -503,9 +454,6 @@ export function App() {
                       onChange={(e) => setSeniors(Number(e.target.value))}
                     />
                   </div>
-                </div>
-
-                <div className="form-grid form-grid--2">
                   <div className="field">
                     <label htmlFor="start-time">{copy.startTimeLabel}</label>
                     <input
@@ -525,415 +473,325 @@ export function App() {
                     />
                   </div>
                 </div>
+              )}
+
+              <div className="action-row">
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={() => runPlan()}
+                  disabled={loadingPlan}
+                >
+                  {loadingPlan ? copy.planningBtn : copy.planBtn}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={handleFamilyDemo}
+                  disabled={loadingPlan}
+                >
+                  {copy.demoBtn}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <PeshawarMap
+            stops={displayedPlan?.stops ?? []}
+            allVenues={venues}
+            planTitle={displayedPlan ? displayedPlan.label : 'Peshawar map'}
+            isRaining={Boolean(liveWeather?.isRaining)}
+          />
+        </section>
+
+        {(planResult || viewMode !== 'plan') && (
+          <section className="results-section">
+            <div className="view-bar">
+              <div className="view-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'plan'}
+                  className={`view-tab ${viewMode === 'plan' ? 'view-tab--active' : ''}`}
+                  onClick={() => setViewMode('plan')}
+                >
+                  {copy.tabPlan}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'how'}
+                  className={`view-tab ${viewMode === 'how' ? 'view-tab--active' : ''}`}
+                  onClick={() => setViewMode('how')}
+                >
+                  {copy.tabHow}
+                  {combinedTrace.length > 0 && (
+                    <span className="quiet-meta num">({combinedTrace.length})</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'places'}
+                  className={`view-tab ${viewMode === 'places' ? 'view-tab--active' : ''}`}
+                  onClick={() => setViewMode('places')}
+                >
+                  {copy.tabPlaces}
+                </button>
               </div>
             </div>
 
-            <PeshawarMap
-              stops={activePlanForMap?.stops ?? []}
-              allVenues={venues}
-              planTitle={activePlanForMap ? activePlanForMap.label : 'Peshawar Local Map'}
-              isRaining={Boolean(liveWeather?.isRaining)}
-            />
-          </div>
-        </section>
+            {viewMode === 'plan' && planResult && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                {/* Step 1: Compare Plan A vs Plan B cleanly (shown before replanning) */}
+                {!replanResult && (
+                  <>
+                    <div className="plan-choice-grid" role="tablist" aria-label="Choose a plan">
+                      {(['planA', 'planB'] as const).map((pid) => {
+                        const p = pid === 'planA' ? planResult.planA : planResult.planB;
+                        const isRecommended = planResult.comparison.recommendedPlanId === pid;
+                        const isSelected = selectedPlanId === pid;
 
-        <nav className="workspace-nav" aria-label="Agent workspace views">
-          <div className="container tab-strip">
-            <button
-              type="button"
-              className={`tab-cell ${activeTab === 'plans' ? 'tab-cell--active' : ''}`}
-              onClick={() => setActiveTab('plans')}
-            >
-              <GitCompare size={16} aria-hidden="true" />
-              <span>{copy.tabPlans}</span>
-              {planResult && <span className="tab-count">2</span>}
-            </button>
-            <button
-              type="button"
-              className={`tab-cell ${activeTab === 'replan' ? 'tab-cell--active' : ''}`}
-              onClick={() => setActiveTab('replan')}
-            >
-              <RefreshCw size={16} aria-hidden="true" />
-              <span>{copy.tabReplan}</span>
-              {replanResult && <span className="tab-count">Live</span>}
-            </button>
-            <button
-              type="button"
-              className={`tab-cell ${activeTab === 'trace' ? 'tab-cell--active' : ''}`}
-              onClick={() => setActiveTab('trace')}
-            >
-              <Cpu size={16} aria-hidden="true" />
-              <span>{copy.tabTrace}</span>
-              {activeTrace.length > 0 && <span className="tab-count">{activeTrace.length}</span>}
-            </button>
-            <button
-              type="button"
-              className={`tab-cell ${activeTab === 'data' ? 'tab-cell--active' : ''}`}
-              onClick={() => setActiveTab('data')}
-            >
-              <Database size={16} aria-hidden="true" />
-              <span>{copy.tabData}</span>
-            </button>
-          </div>
-        </nav>
-
-        <section className="workspace-section">
-          <div className="container">
-            {activeTab === 'plans' && (
-              <div>
-                {!planResult ? (
-                  <div className="planner-panel">
-                    <h3>No itinerary generated yet</h3>
-                    <p>
-                      Click <strong>{copy.runTestBtn}</strong> above to launch the multi-step Peshawar agent, compare two complete 4-stop plans, verify local Bogo offers, and inspect the reasoning trace.
-                    </p>
-                  </div>
-                ) : (
-                  <div>
-                    <div
-                      className={`approval-gate ${approvedPlanId ? 'approval-gate--approved' : ''}`}
-                    >
-                      <div className="approval-head">
-                        <div>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
-                            {approvedPlanId ? (
-                              <CheckCircle2 size={18} aria-hidden="true" />
-                            ) : (
-                              <ShieldCheck size={18} aria-hidden="true" />
-                            )}
-                            <span>
-                              {approvedPlanId
-                                ? `${copy.approvedBanner} (${approvedPlanId === 'planA' ? planResult.planA.label : planResult.planB.label})`
-                                : planResult.approvalGate.actionTitle}
+                        return (
+                          <button
+                            key={pid}
+                            type="button"
+                            role="tab"
+                            aria-selected={isSelected}
+                            className={`plan-choice-card ${isSelected ? 'plan-choice-card--active' : ''}`}
+                            onClick={() => {
+                              setSelectedPlanId(pid);
+                              setConfirmedPlanId(null);
+                            }}
+                          >
+                            <div className="plan-choice-top">
+                              <strong>{p.label}</strong>
+                              {isRecommended && <span className="tag tag--green">Best match</span>}
+                            </div>
+                            <span className="plan-choice-price num">
+                              Rs {p.totalNetCostPkr.toLocaleString()}
                             </span>
-                          </div>
-                          {!approvedPlanId && (
-                            <p style={{ marginTop: '6px', fontSize: 'var(--text-sm)' }}>
-                              {planResult.approvalGate.actionSummary}
-                            </p>
-                          )}
+                            <span className="quiet-meta num">
+                              Saves Rs {p.totalOfferSavingsPkr.toLocaleString()} · {p.totalTravelMins} min drive
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <p className="quiet-meta">{planResult.comparison.headline}</p>
+
+                    {/* Step 2: Friendly Human Approval Gate */}
+                    {!confirmedPlanId ? (
+                      <div className="action-banner">
+                        <div className="action-banner-text">
+                          <span className="action-banner-title">{copy.confirmQuestion}</span>
+                          <span className="action-banner-sub">
+                            {planResult.approvalGate.actionSummary}
+                          </span>
                         </div>
-                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn--primary"
+                          onClick={handleConfirmPlan}
+                        >
+                          <Check size={16} aria-hidden="true" />
+                          {copy.confirmBtn}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="action-banner action-banner--warn">
+                        <div className="action-banner-text">
+                          <span className="action-banner-title">
+                            {copy.confirmedTitle} — {copy.rainQuestion}
+                          </span>
+                          <span className="action-banner-sub">
+                            Keep your morning stops locked and rebuild the afternoon within your remaining budget.
+                          </span>
+                        </div>
+                        <div className="action-row">
                           <button
                             type="button"
-                            className="btn btn--primary btn--sm"
-                            onClick={() => handleApprovePlan('planA')}
+                            className="btn btn--primary"
+                            onClick={() => handleReplan(true)}
+                            disabled={loadingReplan}
                           >
-                            {copy.approvePlanA}
+                            <CloudRain size={16} aria-hidden="true" />
+                            {loadingReplan ? copy.replanningBtn : copy.rainBtn}
                           </button>
+                          <button
+                            type="button"
+                            className="text-link-btn"
+                            onClick={() => setShowCustomDisruption((v) => !v)}
+                          >
+                            {copy.customDisruption}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {confirmedPlanId && showCustomDisruption && (
+                      <div className="card">
+                        <div className="details-drawer" style={{ borderTop: 0, paddingTop: 0 }}>
+                          <div className="field">
+                            <label htmlFor="disruption-time">Time of change</label>
+                            <input
+                              id="disruption-time"
+                              type="time"
+                              value={disruptionTime}
+                              onChange={(e) => setDisruptionTime(e.target.value)}
+                            />
+                          </div>
+                          <div className="field">
+                            <label htmlFor="completed-stops">Stops already done</label>
+                            <select
+                              id="completed-stops"
+                              value={completedStopCount}
+                              onChange={(e) => setCompletedStopCount(Number(e.target.value))}
+                            >
+                              <option value={1}>Stop 1 done</option>
+                              <option value={2}>Stops 1 & 2 done</option>
+                              <option value={3}>Stops 1–3 done</option>
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label htmlFor="early-close-venue">Place closing early</label>
+                            <select
+                              id="early-close-venue"
+                              value={earlyClosureVenueId}
+                              onChange={(e) => setEarlyClosureVenueId(e.target.value)}
+                            >
+                              {(confirmedPlanId === 'planB' ? planResult.planB : planResult.planA).stops.map((s) => (
+                                <option key={s.venueId} value={s.venueId}>
+                                  {s.stopNumber}. {s.venueName}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                        <div className="action-row" style={{ marginTop: '16px' }}>
+                          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: 'var(--text-sm)', cursor: 'pointer' }}>
+                            <input
+                              type="checkbox"
+                              checked={rainStarted}
+                              onChange={(e) => setRainStarted(e.target.checked)}
+                            />
+                            Heavy rain started
+                          </label>
                           <button
                             type="button"
                             className="btn btn--sm"
-                            onClick={() => handleApprovePlan('planB')}
+                            onClick={() => handleReplan(false)}
+                            disabled={loadingReplan}
                           >
-                            {copy.approvePlanB}
+                            Rebuild afternoon
                           </button>
                         </div>
                       </div>
-                      {!approvedPlanId && (
-                        <ul className="approval-list">
-                          {planResult.approvalGate.commitments.map((c) => (
-                            <li key={c}>{c}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-
-                    <div className="comparison-plate">
-                      <div>
-                        <span className="status-tag status-tag--cobalt" style={{ marginBottom: '8px' }}>
-                          Recommended: {planResult.comparison.recommendedPlanId === 'planA' ? 'Plan A' : 'Plan B'}
-                        </span>
-                        <h3>{planResult.comparison.headline}</h3>
-                        <p style={{ marginTop: '8px', fontSize: 'var(--text-sm)' }}>
-                          {planResult.comparison.reasoning}
-                        </p>
-                      </div>
-                      <div>
-                        <strong>Trade-offs & Rejected Options</strong>
-                        <ul className="approval-list" style={{ marginTop: '8px' }}>
-                          {planResult.comparison.tradeoffs.map((t) => (
-                            <li key={t}>{t}</li>
-                          ))}
-                          {planResult.comparison.rejectedOptionsSummary.map((r) => (
-                            <li key={r}>{r}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-
-                    <div className="plan-switcher" role="tablist" aria-label="Compare Plan A and Plan B">
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={viewingPlanId === 'planA'}
-                        className={`plan-pick-btn ${viewingPlanId === 'planA' ? 'plan-pick-btn--active' : ''}`}
-                        onClick={() => setViewingPlanId('planA')}
-                      >
-                        <strong>{planResult.planA.label}</strong>
-                        <span className="plan-pick-figure num">
-                          Rs {planResult.planA.totalNetCostPkr.toLocaleString()} net (saves Rs{' '}
-                          {planResult.planA.totalOfferSavingsPkr.toLocaleString()})
-                        </span>
-                        <span style={{ fontSize: 'var(--text-xs)' }}>{planResult.planA.theme}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={viewingPlanId === 'planB'}
-                        className={`plan-pick-btn ${viewingPlanId === 'planB' ? 'plan-pick-btn--active' : ''}`}
-                        onClick={() => setViewingPlanId('planB')}
-                      >
-                        <strong>{planResult.planB.label}</strong>
-                        <span className="plan-pick-figure num">
-                          Rs {planResult.planB.totalNetCostPkr.toLocaleString()} net (saves Rs{' '}
-                          {planResult.planB.totalOfferSavingsPkr.toLocaleString()})
-                        </span>
-                        <span style={{ fontSize: 'var(--text-xs)' }}>{planResult.planB.theme}</span>
-                      </button>
-                    </div>
-
-                    <PlanBoard
-                      plan={viewingPlanId === 'planA' ? planResult.planA : planResult.planB}
-                      budgetPkr={lastRequest?.budgetPkr ?? budgetPkr}
-                      language={lang}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {activeTab === 'replan' && (
-              <div>
-                {!planResult ? (
-                  <div className="planner-panel">
-                    <h3>Generate and approve a morning plan first</h3>
-                    <p>
-                      Run the initial Family of 5 (Rs 8,000) plan first, then simulate midday rain and an early venue closure here.
-                    </p>
-                  </div>
-                ) : (
-                  <div>
-                    <div className="disruption-box">
-                      <div className="approval-head">
-                        <div>
-                          <h3>{copy.disruptionTitle}</h3>
-                          <p className="sub-note--paper">
-                            Simulates midday changes halfway through the day while locking completed morning stops and recalculating remaining money & time.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn btn--amber"
-                          onClick={() => handleRunReplan(true)}
-                          disabled={loadingReplan}
-                        >
-                          <CloudRain size={16} aria-hidden="true" />
-                          {loadingReplan ? copy.replanningLabel : copy.triggerOfficialTestBtn}
-                        </button>
-                      </div>
-
-                      <div className="form-grid">
-                        <div className="field">
-                          <label htmlFor="disruption-time">Disruption time</label>
-                          <input
-                            id="disruption-time"
-                            type="time"
-                            value={disruptionTime}
-                            onChange={(e) => setDisruptionTime(e.target.value)}
-                          />
-                        </div>
-                        <div className="field">
-                          <label htmlFor="completed-stops">Stops already completed (locked)</label>
-                          <select
-                            id="completed-stops"
-                            value={completedStopCount}
-                            onChange={(e) => setCompletedStopCount(Number(e.target.value))}
-                          >
-                            <option value={1}>Stop 1 completed</option>
-                            <option value={2}>Stops 1 & 2 completed</option>
-                            <option value={3}>Stops 1, 2 & 3 completed</option>
-                          </select>
-                        </div>
-                        <div className="field">
-                          <label htmlFor="early-closure-venue">Venue closing early</label>
-                          <select
-                            id="early-closure-venue"
-                            value={earlyClosureVenueId}
-                            onChange={(e) => setEarlyClosureVenueId(e.target.value)}
-                          >
-                            {(approvedPlanId === 'planB' ? planResult.planB : planResult.planA).stops.map(
-                              (s) => (
-                                <option key={s.venueId} value={s.venueId}>
-                                  Stop {s.stopNumber}: {s.venueName}
-                                </option>
-                              )
-                            )}
-                          </select>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
-                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                          <input
-                            type="checkbox"
-                            checked={rainStarted}
-                            onChange={(e) => setRainStarted(e.target.checked)}
-                          />
-                          Midday heavy rain started
-                        </label>
-
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                          <label htmlFor="early-close-time" style={{ fontSize: 'var(--text-xs)' }}>
-                            Closes early at:
-                          </label>
-                          <input
-                            id="early-close-time"
-                            type="time"
-                            value={earlyClosureTime}
-                            onChange={(e) => setEarlyClosureTime(e.target.value)}
-                            style={{
-                              border: 'var(--rule-bar) solid var(--color-ink)',
-                              padding: '6px 8px',
-                              background: 'var(--color-paper)',
-                            }}
-                          />
-                        </div>
-
-                        <button
-                          type="button"
-                          className="btn btn--primary btn--sm"
-                          onClick={() => handleRunReplan(false)}
-                          disabled={loadingReplan}
-                        >
-                          <RefreshCw size={14} aria-hidden="true" />
-                          Run Custom Replan
-                        </button>
-                      </div>
-                    </div>
-
-                    {replanResult && (
-                      <div>
-                        <div
-                          className={`approval-gate ${replanApproved ? 'approval-gate--approved' : ''}`}
-                        >
-                          <div className="approval-head">
-                            <div>
-                              <strong>
-                                {replanApproved
-                                  ? copy.replanApprovedBanner
-                                  : replanResult.approvalGate.actionTitle}
-                              </strong>
-                              <p style={{ marginTop: '6px', fontSize: 'var(--text-sm)' }}>
-                                {replanResult.explanation}
-                              </p>
-                            </div>
-                            {!replanApproved && (
-                              <button
-                                type="button"
-                                className="btn btn--primary btn--sm"
-                                onClick={() => setReplanApproved(true)}
-                              >
-                                <CheckCircle2 size={15} aria-hidden="true" />
-                                {copy.approveReplanBtn}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        <h3 style={{ marginBottom: '12px' }}>
-                          Before vs. After Replan Diff (Spent so far: Rs{' '}
-                          {replanResult.spentSoFarPkr.toLocaleString()} | Remaining budget before rebuild: Rs{' '}
-                          {replanResult.remainingBudgetPkr.toLocaleString()})
-                        </h3>
-
-                        <div className="diff-table-wrap">
-                          <table className="diff-table">
-                            <thead>
-                              <tr>
-                                <th>Stop</th>
-                                <th>Change</th>
-                                <th>Previous Plan</th>
-                                <th>Rebuilt Plan</th>
-                                <th>Cost Delta</th>
-                                <th>Reason</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {replanResult.diff.map((row) => (
-                                <tr key={row.stopNumber}>
-                                  <td className="num">#{row.stopNumber}</td>
-                                  <td>
-                                    <span
-                                      className={`status-tag ${
-                                        row.changeType === 'completed_locked'
-                                          ? 'status-tag--green'
-                                          : row.changeType === 'replaced'
-                                            ? 'status-tag--amber'
-                                            : 'status-tag--cobalt'
-                                      }`}
-                                    >
-                                      {row.changeType.replace('_', ' ')}
-                                    </span>
-                                  </td>
-                                  <td>
-                                    <div>{row.previousVenueName}</div>
-                                    <div className="sub-note--paper num">{row.previousTime}</div>
-                                  </td>
-                                  <td>
-                                    <strong>{row.newVenueName}</strong>
-                                    <div className="sub-note--paper num">{row.newTime}</div>
-                                  </td>
-                                  <td className="num">
-                                    {row.costDeltaPkr > 0
-                                      ? `+Rs ${row.costDeltaPkr}`
-                                      : row.costDeltaPkr < 0
-                                        ? `-Rs ${Math.abs(row.costDeltaPkr)}`
-                                        : 'Rs 0'}
-                                  </td>
-                                  <td>{row.reason}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-
-                        <PlanBoard
-                          plan={replanResult.replannedItinerary}
-                          budgetPkr={lastRequest?.budgetPkr ?? budgetPkr}
-                          language={lang}
-                        />
-                      </div>
                     )}
-                  </div>
+                  </>
                 )}
-              </div>
-            )}
 
-            {activeTab === 'trace' && (
-              <div>
-                {activeTrace.length === 0 ? (
-                  <div className="planner-panel">
-                    <h3>Agent reasoning trace will appear here</h3>
-                    <p>
-                      Run a plan to inspect each tool invocation, weather check, offer validation, self-correction, and human approval gate.
-                    </p>
-                  </div>
-                ) : (
-                  <AgentTracePanel
-                    trace={activeTrace}
-                    title="Autonomous Multi-Step Agent Trace"
-                    mode={replanResult?.mode ?? planResult?.mode ?? 'vertex-ai'}
-                    modelUsed={replanResult?.modelUsed ?? planResult?.modelUsed ?? 'gemini-2.5-flash'}
+                {/* Step 3: Replanned Result Banner + Clean Change Summary */}
+                {replanResult && (
+                  <>
+                    <div
+                      className={`action-banner ${replanConfirmed ? 'action-banner--success' : 'action-banner--warn'}`}
+                    >
+                      <div className="action-banner-text">
+                        <span className="action-banner-title">
+                          {replanConfirmed ? copy.replanConfirmed : replanResult.approvalGate.actionTitle}
+                        </span>
+                        <span className="action-banner-sub">{replanResult.explanation}</span>
+                      </div>
+                      <div className="action-row">
+                        {!replanConfirmed && (
+                          <button
+                            type="button"
+                            className="btn btn--primary"
+                            onClick={() => setReplanConfirmed(true)}
+                          >
+                            <Check size={16} aria-hidden="true" />
+                            {copy.confirmReplanBtn}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn--sm"
+                          onClick={() => {
+                            setReplanResult(null);
+                            setReplanConfirmed(false);
+                          }}
+                        >
+                          Back to original plans
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="diff-list">
+                      {replanResult.diff.map((d) => (
+                        <div key={d.stopNumber} className="diff-row">
+                          <span
+                            className={`tag ${
+                              d.changeType === 'completed_locked'
+                                ? 'tag--green'
+                                : d.changeType === 'replaced'
+                                  ? 'tag--accent'
+                                  : ''
+                            }`}
+                          >
+                            Stop {d.stopNumber}:{' '}
+                            {d.changeType === 'completed_locked'
+                              ? 'Done'
+                              : d.changeType === 'replaced'
+                                ? 'Swapped'
+                                : 'Kept'}
+                          </span>
+                          <span style={{ fontSize: 'var(--text-sm)' }}>
+                            {d.changeType === 'replaced'
+                              ? `${d.previousVenueName} → ${d.newVenueName}`
+                              : d.newVenueName}
+                          </span>
+                          <span className="quiet-meta num">{d.newTime}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {displayedPlan && (
+                  <PlanBoard
+                    plan={displayedPlan}
+                    budgetPkr={lastRequest?.budgetPkr ?? budgetPkr}
+                    language={lang}
                   />
                 )}
               </div>
             )}
 
-            {activeTab === 'data' && <DataExplorer venues={venues} offers={offers} />}
+            {viewMode === 'how' && (
+              <AgentTracePanel
+                trace={combinedTrace}
+                mode={replanResult?.mode ?? planResult?.mode ?? 'vertex-ai'}
+                modelUsed={replanResult?.modelUsed ?? planResult?.modelUsed ?? 'gemini-2.5-flash'}
+              />
+            )}
+
+            {viewMode === 'places' && <DataExplorer venues={venues} offers={offers} />}
+          </section>
+        )}
+
+        {!planResult && viewMode === 'plan' && (
+          <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              className="text-link-btn"
+              onClick={() => setViewMode('places')}
+            >
+              Browse local Peshawar places & offers ({venues.length})
+            </button>
           </div>
-        </section>
+        )}
       </main>
 
       <footer className="site-footer">
