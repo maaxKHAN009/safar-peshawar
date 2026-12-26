@@ -41,14 +41,17 @@ const PLAN_PROGRESS_STEPS = [
   'Checking live Peshawar weather',
   'Finding easy-walk family places',
   'Checking active local offers',
-  'Comparing Plan A & Plan B',
+  'Calculating Peshawar drive times',
+  'Checking Plan A & Plan B budgets',
+  'Writing your comparison',
 ];
 
 const REPLAN_PROGRESS_STEPS = [
   'Checking midday rain & early closure',
   'Keeping finished morning stops locked',
   'Finding nearby indoor replacements',
-  'Checking remaining budget',
+  'Verifying afternoon offers',
+  'Checking remaining budget & times',
 ];
 
 type ViewMode = 'plan' | 'how' | 'places';
@@ -121,7 +124,7 @@ export function App() {
   // Results & Interactive Map Focus
   const [loadingPlan, setLoadingPlan] = useState(false);
   const [loadingReplan, setLoadingReplan] = useState(false);
-  const [progressIdx, setProgressIdx] = useState(0);
+  const [elapsedSecs, setElapsedSecs] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [lastRequest, setLastRequest] = useState<PlanRequest | null>(null);
@@ -157,16 +160,16 @@ export function App() {
       .catch(() => {});
   }, []);
 
-  // Animate step progress while Gemini is running tools
+  // Live elapsed timer + smooth paced progress while Gemini calls tools
   useEffect(() => {
     if (!loadingPlan && !loadingReplan) {
-      setProgressIdx(0);
+      setElapsedSecs(0);
       return;
     }
-    setProgressIdx(0);
+    setElapsedSecs(0);
     const id = window.setInterval(() => {
-      setProgressIdx((prev) => Math.min(3, prev + 1));
-    }, 1600);
+      setElapsedSecs((prev) => prev + 1);
+    }, 1000);
     return () => window.clearInterval(id);
   }, [loadingPlan, loadingReplan]);
 
@@ -383,6 +386,9 @@ export function App() {
     : planResult?.trace ?? [];
 
   const activeProgressSteps = loadingReplan ? REPLAN_PROGRESS_STEPS : PLAN_PROGRESS_STEPS;
+  const currentStepIdx = Math.min(activeProgressSteps.length - 1, Math.floor(elapsedSecs / 2.6));
+  // Asymptotic curve so the bar smoothly approaches 92% while Gemini finishes without ever appearing frozen at 100%
+  const progressRatio = Math.min(0.92, 0.14 + (1 - Math.exp(-elapsedSecs / 9)) * 0.8);
 
   return (
     <div className="app-shell" dir={copy.dir}>
@@ -448,22 +454,22 @@ export function App() {
             {(loadingPlan || loadingReplan) && (
               <div className="progress-card" role="status" aria-live="polite">
                 <div className="progress-head">
-                  <span>{activeProgressSteps[progressIdx]}...</span>
+                  <span>{activeProgressSteps[currentStepIdx]}...</span>
                   <span className="quiet-meta num">
-                    Step {progressIdx + 1} / {activeProgressSteps.length}
+                    {elapsedSecs}s
                   </span>
                 </div>
                 <div className="progress-track">
                   <div
                     className="progress-fill"
-                    style={{ transform: `scaleX(${(progressIdx + 1) / activeProgressSteps.length})` }}
+                    style={{ transform: `scaleX(${progressRatio})` }}
                   />
                 </div>
                 <div className="progress-steps">
                   {activeProgressSteps.map((label, i) => (
                     <span
                       key={label}
-                      className={`tag ${i <= progressIdx ? 'tag--accent' : ''}`}
+                      className={`tag ${i <= currentStepIdx ? 'tag--accent' : ''}`}
                     >
                       {label}
                     </span>

@@ -488,6 +488,16 @@ h1, h2, h3 {
   z-index: var(--z-base);
 }
 
+/* Dark-mode styling for free OpenStreetMap tiles (leaves pins & popups full color) */
+[data-theme="dark"] .map-canvas .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(88%);
+}
+
+[data-theme="dark"] .map-canvas .leaflet-control-attribution {
+  background: var(--color-paper-3);
+  color: var(--color-muted);
+}
+
 /* Results Workspace */
 .results-section {
   margin-top: var(--space-2xl);

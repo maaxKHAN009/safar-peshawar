@@ -14,8 +14,8 @@ interface PeshawarMapProps {
 }
 
 const PESHAWAR_CENTER: [number, number] = [34.001, 71.52];
-const LIGHT_TILES = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-const DARK_TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+// 100% free OpenStreetMap tiles — zero API key required. Dark mode styled cleanly via CSS filter on tile pane.
+const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 export function PeshawarMap({
   stops,
@@ -28,7 +28,6 @@ export function PeshawarMap({
 }: PeshawarMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const markersByStopRef = useRef<Map<number, L.Marker>>(new Map());
 
@@ -41,8 +40,8 @@ export function PeshawarMap({
       scrollWheelZoom: false,
     });
 
-    tileLayerRef.current = L.tileLayer(darkMode ? DARK_TILES : LIGHT_TILES, {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+    L.tileLayer(OSM_TILES, {
+      attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 18,
     }).addTo(map);
 
@@ -52,23 +51,9 @@ export function PeshawarMap({
     return () => {
       map.remove();
       mapRef.current = null;
-      tileLayerRef.current = null;
       layerGroupRef.current = null;
     };
   }, []);
-
-  // Switch map tiles automatically when Light / Dark mode toggles
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (tileLayerRef.current) {
-      map.removeLayer(tileLayerRef.current);
-    }
-    tileLayerRef.current = L.tileLayer(darkMode ? DARK_TILES : LIGHT_TILES, {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      maxZoom: 18,
-    }).addTo(map);
-  }, [darkMode]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -147,7 +132,6 @@ export function PeshawarMap({
     }
   }, [stops, allVenues, isRaining, darkMode, focusedStopNumber, onSelectStop]);
 
-  // Smooth fly-to when user clicks a stop card
   useEffect(() => {
     const map = mapRef.current;
     if (!map || focusedStopNumber === null) return;
