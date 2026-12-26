@@ -68,7 +68,7 @@ app.get('/api/health', (_req, res) => {
     category: 'Category 4: AI Agents for Local Experiences',
     aiMode: projectConfigured ? 'vertex-ai' : process.env.ALLOW_LOCAL_FALLBACK === 'true' ? 'local-fallback' : 'unconfigured',
     location: process.env.GOOGLE_CLOUD_LOCATION || 'global',
-    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+    model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
     venuesCount: PESHAWAR_VENUES.length,
     offersCount: PESHAWAR_OFFERS.length,
   });

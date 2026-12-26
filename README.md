@@ -21,7 +21,7 @@ Safar Peshawar is a multi-step AI agent that turns a single family or visitor re
 
 ## Architecture & Google Cloud Integration
 
-- **Server-Side Gemini Only (No API Key):** Calls Gemini (`gemini-2.5-flash`) through **Google Cloud Agent Platform (Vertex AI)** using `@google/genai` (`vertexai: true`) and Application Default Credentials (ADC), reading `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION=global`.
+- **Server-Side Gemini Only (No API Key):** Calls Gemini (`gemini-3.5-flash-lite` with automatic fallback across active Vertex AI global Flash models) through **Google Cloud Agent Platform (Vertex AI)** using `@google/genai` (`vertexai: true`) and Application Default Credentials (ADC), reading `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION=global`.
 - **Single-Container Cloud Run Deployment:** Express + TypeScript backend serves both `/api/*` agent endpoints and the built React + Vite + Leaflet SPA on `process.env.PORT`.
 - **Zero Real Customer Data / Zero Scraping:** All 24 Peshawar venues and 18 local offers are original mock data created specifically for BuildSprint 2026.
 

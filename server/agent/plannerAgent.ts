@@ -25,7 +25,51 @@ import {
   toolSearchLocalVenues,
 } from './tools.js';
 
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MODEL_CANDIDATES = process.env.GEMINI_MODEL
+  ? [process.env.GEMINI_MODEL]
+  : [
+      'gemini-3.5-flash-lite',
+      'gemini-3.5-flash',
+      'gemini-3.8-flash',
+      'gemini-3.1-flash-lite',
+      'gemini-2.5-flash-lite',
+      'gemini-2.5-pro',
+      'gemini-2.0-flash',
+    ];
+
+let cachedWorkingModel: string | null = null;
+
+function isModelNotFoundError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.includes('NOT_FOUND') || msg.includes('404') || msg.includes('was not found');
+}
+
+async function generateWithFallback(
+  ai: GoogleGenAI,
+  contents: Content[],
+  config: {
+    systemInstruction: string;
+    temperature: number;
+    tools: { functionDeclarations: FunctionDeclaration[] }[];
+  }
+) {
+  const order = cachedWorkingModel
+    ? [cachedWorkingModel, ...MODEL_CANDIDATES.filter((m) => m !== cachedWorkingModel)]
+    : MODEL_CANDIDATES;
+
+  let lastErr: unknown;
+  for (const model of order) {
+    try {
+      const response = await ai.models.generateContent({ model, contents, config });
+      cachedWorkingModel = model;
+      return { response, modelUsed: model };
+    } catch (err) {
+      lastErr = err;
+      if (!isModelNotFoundError(err)) throw err;
+    }
+  }
+  throw lastErr;
+}
 
 function getVertexClient(): GoogleGenAI | null {
   const project = process.env.GOOGLE_CLOUD_PROJECT?.trim();
@@ -479,18 +523,16 @@ Remember: call your tools step by step, validate both Plan A and Plan B until bo
 
   const contents: Content[] = [{ role: 'user', parts: [{ text: userMessage }] }];
   let finalText = '';
+  let activeModel = cachedWorkingModel || MODEL_CANDIDATES[0];
 
   for (let turn = 0; turn < 10; turn++) {
     const tCall = Date.now();
-    const response = await ai.models.generateContent({
-      model: DEFAULT_MODEL,
-      contents,
-      config: {
-        systemInstruction,
-        temperature: 0.2,
-        tools: [{ functionDeclarations: AGENT_TOOL_DECLARATIONS }],
-      },
+    const { response, modelUsed } = await generateWithFallback(ai, contents, {
+      systemInstruction,
+      temperature: 0.2,
+      tools: [{ functionDeclarations: AGENT_TOOL_DECLARATIONS }],
     });
+    activeModel = modelUsed;
 
     const candidateContent = response.candidates?.[0]?.content;
     if (candidateContent) {
@@ -667,7 +709,7 @@ Remember: call your tools step by step, validate both Plan A and Plan B until bo
   return {
     sessionId: crypto.randomUUID(),
     mode: 'vertex-ai',
-    modelUsed: DEFAULT_MODEL,
+    modelUsed: activeModel,
     language: req.language,
     weather,
     planA,
@@ -1049,18 +1091,16 @@ ${languageDirective(originalRequest.language)}`;
 
   const contents: Content[] = [{ role: 'user', parts: [{ text: userMessage }] }];
   let finalText = '';
+  let activeModel = cachedWorkingModel || MODEL_CANDIDATES[0];
 
   for (let turn = 0; turn < 8; turn++) {
     const tCall = Date.now();
-    const response = await ai.models.generateContent({
-      model: DEFAULT_MODEL,
-      contents,
-      config: {
-        systemInstruction,
-        temperature: 0.2,
-        tools: [{ functionDeclarations: AGENT_TOOL_DECLARATIONS }],
-      },
+    const { response, modelUsed } = await generateWithFallback(ai, contents, {
+      systemInstruction,
+      temperature: 0.2,
+      tools: [{ functionDeclarations: AGENT_TOOL_DECLARATIONS }],
     });
+    activeModel = modelUsed;
 
     const candidateContent = response.candidates?.[0]?.content;
     if (candidateContent) contents.push(candidateContent);
@@ -1234,7 +1274,7 @@ ${languageDirective(originalRequest.language)}`;
   return {
     sessionId: crypto.randomUUID(),
     mode: 'vertex-ai',
-    modelUsed: DEFAULT_MODEL,
+    modelUsed: activeModel,
     language: originalRequest.language,
     weather,
     spentSoFarPkr,
