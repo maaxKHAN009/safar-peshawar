@@ -31,6 +31,8 @@ export interface UiCopy {
   customDisruption: string;
   confirmReplanBtn: string;
   replanConfirmed: string;
+  copyWhatsApp: string;
+  copiedWhatsApp: string;
   footerLeft: string;
   footerRight: string;
 }
@@ -67,6 +69,8 @@ export const COPY: Record<SupportedLanguage, UiCopy> = {
     customDisruption: 'Customize change',
     confirmReplanBtn: 'Confirm updated plan',
     replanConfirmed: 'Updated rain-safe plan confirmed',
+    copyWhatsApp: 'Copy for WhatsApp',
+    copiedWhatsApp: 'Copied for WhatsApp',
     footerLeft: 'Safar Peshawar · GDG Peshawar BuildSprint 2026',
     footerRight: 'Mock local data · Live weather via Open-Meteo',
   },
@@ -101,6 +105,8 @@ export const COPY: Record<SupportedLanguage, UiCopy> = {
     customDisruption: 'تبدیلی خود سیٹ کریں',
     confirmReplanBtn: 'نیا پلان کنفرم کریں',
     replanConfirmed: 'بارش سے محفوظ نیا پلان کنفرم ہو گیا',
+    copyWhatsApp: 'واٹس ایپ کے لیے کاپی کریں',
+    copiedWhatsApp: 'کاپی ہو گیا',
     footerLeft: 'سفر پشاور · جی ڈی جی پشاور بلڈ سپرنٹ 2026',
     footerRight: 'فرضی مقامی ڈیٹا · لائیو موسم اوپن میٹیو سے',
   },
@@ -135,6 +141,8 @@ export const COPY: Record<SupportedLanguage, UiCopy> = {
     customDisruption: 'بدلون وټاکئ',
     confirmReplanBtn: 'نوی پلان تایید کړئ',
     replanConfirmed: 'د باران خوندي پلان تایید شو',
+    copyWhatsApp: 'واټس اپ لپاره کاپي کړئ',
+    copiedWhatsApp: 'کاپي شو',
     footerLeft: 'سفر پېښور · GDG Peshawar BuildSprint 2026',
     footerRight: 'فرضي سیمه ییز معلومات · ژوندۍ هوا Open-Meteo',
   },

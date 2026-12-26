@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import {
   Check,
   CloudRain,
+  Copy,
   Mic,
   MicOff,
+  Moon,
   SlidersHorizontal,
   Sun,
 } from 'lucide-react';
 import {
+  ItineraryPlan,
   LocalOffer,
   PeshawarZone,
   PlanRequest,
@@ -34,17 +37,71 @@ const ZONES: PeshawarZone[] = [
 
 const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
+const PLAN_PROGRESS_STEPS = [
+  'Checking live Peshawar weather',
+  'Finding easy-walk family places',
+  'Checking active local offers',
+  'Comparing Plan A & Plan B',
+];
+
+const REPLAN_PROGRESS_STEPS = [
+  'Checking midday rain & early closure',
+  'Keeping finished morning stops locked',
+  'Finding nearby indoor replacements',
+  'Checking remaining budget',
+];
+
 type ViewMode = 'plan' | 'how' | 'places';
+
+function formatPlanForWhatsApp(plan: ItineraryPlan, budgetPkr: number): string {
+  const lines = [
+    `*Safar Peshawar — ${plan.label}*`,
+    `Total: Rs ${plan.totalNetCostPkr.toLocaleString()} (Budget: Rs ${budgetPkr.toLocaleString()} | Saved Rs ${plan.totalOfferSavingsPkr.toLocaleString()} with offers)`,
+    '',
+  ];
+  for (const s of plan.stops) {
+    const offerNote = s.offerApplied ? ` [Saved Rs ${s.offerApplied.savingsPkr}]` : '';
+    const statusNote =
+      s.status === 'completed' ? ' (Done)' : s.status === 'replaced' ? ' (Updated)' : '';
+    lines.push(
+      `${s.stopNumber}. ${s.arrivalTime}–${s.departureTime} | ${s.venueName} (${s.zone}) — Rs ${s.netCostPkr.toLocaleString()}${offerNote}${statusNote}`
+    );
+  }
+  lines.push('', `Car rides total: Rs ${plan.totalTransportPkr.toLocaleString()} (${plan.totalTravelMins} min)`);
+  lines.push(`Money left under budget: Rs ${plan.budgetRemainingPkr.toLocaleString()}`);
+  return lines.join('\n');
+}
 
 export function App() {
   const [lang, setLang] = useState<SupportedLanguage>('en');
   const copy = COPY[lang];
 
+  // Light / Dark Mode
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('safar-theme');
+      if (saved === 'dark') return true;
+      if (saved === 'light') return false;
+      return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+    try {
+      localStorage.setItem('safar-theme', darkMode ? 'dark' : 'light');
+    } catch {
+      // ignore storage errors
+    }
+  }, [darkMode]);
+
   const [liveWeather, setLiveWeather] = useState<WeatherSnapshot | null>(null);
   const [venues, setVenues] = useState<Venue[]>([]);
   const [offers, setOffers] = useState<LocalOffer[]>([]);
 
-  // Simple Planner Inputs (pre-loaded for instant 1-click use)
+  // Simple Planner Inputs
   const [prompt, setPrompt] = useState(OFFICIAL_PROMPTS.en);
   const [showDetails, setShowDetails] = useState(false);
   const [budgetPkr, setBudgetPkr] = useState(8000);
@@ -57,20 +114,23 @@ export function App() {
   const [children, setChildren] = useState(2);
   const [seniors, setSeniors] = useState(1);
 
-  // Voice
+  // Voice & Copy
   const [recording, setRecording] = useState(false);
+  const [copiedWhatsApp, setCopiedWhatsApp] = useState(false);
 
-  // Results
+  // Results & Interactive Map Focus
   const [loadingPlan, setLoadingPlan] = useState(false);
   const [loadingReplan, setLoadingReplan] = useState(false);
+  const [progressIdx, setProgressIdx] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [lastRequest, setLastRequest] = useState<PlanRequest | null>(null);
   const [planResult, setPlanResult] = useState<PlanResponse | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState<'planA' | 'planB'>('planA');
   const [confirmedPlanId, setConfirmedPlanId] = useState<'planA' | 'planB' | null>(null);
+  const [focusedStopNumber, setFocusedStopNumber] = useState<number | null>(null);
 
-  // Midday Change Controls (collapsed unless user clicks Customize)
+  // Midday Change Controls
   const [showCustomDisruption, setShowCustomDisruption] = useState(false);
   const [disruptionTime, setDisruptionTime] = useState('12:45');
   const [completedStopCount, setCompletedStopCount] = useState(2);
@@ -96,6 +156,19 @@ export function App() {
       })
       .catch(() => {});
   }, []);
+
+  // Animate step progress while Gemini is running tools
+  useEffect(() => {
+    if (!loadingPlan && !loadingReplan) {
+      setProgressIdx(0);
+      return;
+    }
+    setProgressIdx(0);
+    const id = window.setInterval(() => {
+      setProgressIdx((prev) => Math.min(3, prev + 1));
+    }, 1600);
+    return () => window.clearInterval(id);
+  }, [loadingPlan, loadingReplan]);
 
   function handleLanguageSwitch(nextLang: SupportedLanguage) {
     setLang(nextLang);
@@ -136,6 +209,7 @@ export function App() {
     setReplanResult(null);
     setReplanConfirmed(false);
     setConfirmedPlanId(null);
+    setFocusedStopNumber(null);
 
     const payload: PlanRequest = override ?? {
       prompt: prompt.trim() || OFFICIAL_PROMPTS[lang],
@@ -242,6 +316,7 @@ export function App() {
     setLoadingReplan(true);
     setErrorMsg(null);
     setReplanConfirmed(false);
+    setFocusedStopNumber(null);
 
     try {
       const res = await fetch('/api/replan', {
@@ -276,6 +351,18 @@ export function App() {
     }
   }
 
+  async function handleCopyWhatsApp() {
+    if (!displayedPlan) return;
+    const text = formatPlanForWhatsApp(displayedPlan, lastRequest?.budgetPkr ?? budgetPkr);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedWhatsApp(true);
+      window.setTimeout(() => setCopiedWhatsApp(false), 2200);
+    } catch {
+      setErrorMsg('Could not copy automatically — please copy from your plan details.');
+    }
+  }
+
   const totalPeople = Number(adults) + Number(children) + Number(seniors);
   const displayedPlan = replanResult
     ? replanResult.replannedItinerary
@@ -295,12 +382,13 @@ export function App() {
       ]
     : planResult?.trace ?? [];
 
+  const activeProgressSteps = loadingReplan ? REPLAN_PROGRESS_STEPS : PLAN_PROGRESS_STEPS;
+
   return (
     <div className="app-shell" dir={copy.dir}>
       <header className="topbar">
         <div className="container topbar-inner">
           <a href="#top" className="brand-mark">
-            <span className="brand-dot" aria-hidden="true" />
             <span>{copy.brand}</span>
           </a>
 
@@ -316,6 +404,16 @@ export function App() {
                 <span>{liveWeather.condition}</span>
               </div>
             )}
+
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={() => setDarkMode((d) => !d)}
+              aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={darkMode ? 'Light mode' : 'Dark mode'}
+            >
+              {darkMode ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+            </button>
 
             <div className="lang-switch" role="group" aria-label="Language">
               {(['en', 'ur', 'ps'] as SupportedLanguage[]).map((code) => (
@@ -344,6 +442,33 @@ export function App() {
             {errorMsg && (
               <div className="error-alert" role="alert">
                 {errorMsg}
+              </div>
+            )}
+
+            {(loadingPlan || loadingReplan) && (
+              <div className="progress-card" role="status" aria-live="polite">
+                <div className="progress-head">
+                  <span>{activeProgressSteps[progressIdx]}...</span>
+                  <span className="quiet-meta num">
+                    Step {progressIdx + 1} / {activeProgressSteps.length}
+                  </span>
+                </div>
+                <div className="progress-track">
+                  <div
+                    className="progress-fill"
+                    style={{ transform: `scaleX(${(progressIdx + 1) / activeProgressSteps.length})` }}
+                  />
+                </div>
+                <div className="progress-steps">
+                  {activeProgressSteps.map((label, i) => (
+                    <span
+                      key={label}
+                      className={`tag ${i <= progressIdx ? 'tag--accent' : ''}`}
+                    >
+                      {label}
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -501,6 +626,9 @@ export function App() {
             allVenues={venues}
             planTitle={displayedPlan ? displayedPlan.label : 'Peshawar map'}
             isRaining={Boolean(liveWeather?.isRaining)}
+            darkMode={darkMode}
+            focusedStopNumber={focusedStopNumber}
+            onSelectStop={(num) => setFocusedStopNumber(num)}
           />
         </section>
 
@@ -539,11 +667,21 @@ export function App() {
                   {copy.tabPlaces}
                 </button>
               </div>
+
+              {displayedPlan && viewMode === 'plan' && (
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  onClick={handleCopyWhatsApp}
+                >
+                  {copiedWhatsApp ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                  {copiedWhatsApp ? copy.copiedWhatsApp : copy.copyWhatsApp}
+                </button>
+              )}
             </div>
 
             {viewMode === 'plan' && planResult && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                {/* Step 1: Compare Plan A vs Plan B cleanly (shown before replanning) */}
                 {!replanResult && (
                   <>
                     <div className="plan-choice-grid" role="tablist" aria-label="Choose a plan">
@@ -562,6 +700,7 @@ export function App() {
                             onClick={() => {
                               setSelectedPlanId(pid);
                               setConfirmedPlanId(null);
+                              setFocusedStopNumber(null);
                             }}
                           >
                             <div className="plan-choice-top">
@@ -581,7 +720,6 @@ export function App() {
 
                     <p className="quiet-meta">{planResult.comparison.headline}</p>
 
-                    {/* Step 2: Friendly Human Approval Gate */}
                     {!confirmedPlanId ? (
                       <div className="action-banner">
                         <div className="action-banner-text">
@@ -692,7 +830,6 @@ export function App() {
                   </>
                 )}
 
-                {/* Step 3: Replanned Result Banner + Clean Change Summary */}
                 {replanResult && (
                   <>
                     <div
@@ -721,6 +858,7 @@ export function App() {
                           onClick={() => {
                             setReplanResult(null);
                             setReplanConfirmed(false);
+                            setFocusedStopNumber(null);
                           }}
                         >
                           Back to original plans
@@ -736,8 +874,8 @@ export function App() {
                               d.changeType === 'completed_locked'
                                 ? 'tag--green'
                                 : d.changeType === 'replaced'
-                                  ? 'tag--accent'
-                                  : ''
+                                  ? 'tag--warn'
+                                  : 'tag--accent'
                             }`}
                           >
                             Stop {d.stopNumber}:{' '}
@@ -764,6 +902,8 @@ export function App() {
                     plan={displayedPlan}
                     budgetPkr={lastRequest?.budgetPkr ?? budgetPkr}
                     language={lang}
+                    focusedStopNumber={focusedStopNumber}
+                    onFocusStop={(num) => setFocusedStopNumber(num)}
                   />
                 )}
               </div>
@@ -773,7 +913,7 @@ export function App() {
               <AgentTracePanel
                 trace={combinedTrace}
                 mode={replanResult?.mode ?? planResult?.mode ?? 'vertex-ai'}
-                modelUsed={replanResult?.modelUsed ?? planResult?.modelUsed ?? 'gemini-2.5-flash'}
+                modelUsed={replanResult?.modelUsed ?? planResult?.modelUsed ?? 'gemini-3.5-flash-lite'}
               />
             )}
 
@@ -782,13 +922,13 @@ export function App() {
         )}
 
         {!planResult && viewMode === 'plan' && (
-          <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-start' }}>
             <button
               type="button"
               className="text-link-btn"
               onClick={() => setViewMode('places')}
             >
-              Browse local Peshawar places & offers ({venues.length})
+              Browse local Peshawar places & active offers ({venues.length})
             </button>
           </div>
         )}

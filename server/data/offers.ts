@@ -89,7 +89,7 @@ export const PESHAWAR_OFFERS: LocalOffer[] = [
   {
     id: 'off-chief-grill-expired',
     venueId: 'v-chief-grill-utown',
-    title: '50% Off Mega Family Platter [EXPIRED]',
+    title: '50% Off Mega Family Platter',
     type: 'percent_off',
     discountPercent: 50,
     minSpendPkr: 1500,
@@ -167,7 +167,7 @@ export const PESHAWAR_OFFERS: LocalOffer[] = [
   {
     id: 'off-namak-mandi-weekday-only',
     venueId: 'v-namak-mandi-karahi',
-    title: '30% Off Midweek Lunch Karahi [WEEKDAY ONLY]',
+    title: '30% Off Midweek Lunch Karahi',
     type: 'percent_off',
     discountPercent: 30,
     minSpendPkr: 2000,

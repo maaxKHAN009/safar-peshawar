@@ -1,40 +1,99 @@
 import { useState } from 'react';
-import { Car, ChevronDown, ChevronUp, Tag } from 'lucide-react';
-import { ItineraryPlan, SupportedLanguage } from '@shared/types';
+import {
+  Car,
+  ChevronDown,
+  ChevronUp,
+  Coffee,
+  Landmark,
+  ShoppingBag,
+  Tag,
+  Ticket,
+  Trees,
+  Utensils,
+} from 'lucide-react';
+import { ItineraryPlan, SupportedLanguage, VenueCategory } from '@shared/types';
 
 interface PlanBoardProps {
   plan: ItineraryPlan;
   budgetPkr: number;
   language: SupportedLanguage;
+  focusedStopNumber: number | null;
+  onFocusStop: (stopNumber: number) => void;
 }
 
-export function PlanBoard({ plan, budgetPkr, language }: PlanBoardProps) {
+function CategoryIcon({ category }: { category: VenueCategory }) {
+  const props = { size: 16, className: 'stop-cat-icon', 'aria-hidden': true as const };
+  switch (category) {
+    case 'food':
+      return <Utensils {...props} />;
+    case 'cafe':
+      return <Coffee {...props} />;
+    case 'culture':
+      return <Landmark {...props} />;
+    case 'park':
+      return <Trees {...props} />;
+    case 'kids_indoor':
+      return <Ticket {...props} />;
+    case 'shopping':
+      return <ShoppingBag {...props} />;
+  }
+}
+
+export function PlanBoard({
+  plan,
+  budgetPkr,
+  language,
+  focusedStopNumber,
+  onFocusStop,
+}: PlanBoardProps) {
   const [openStops, setOpenStops] = useState<Record<number, boolean>>({});
 
   function toggleStop(num: number) {
     setOpenStops((prev) => ({ ...prev, [num]: !prev[num] }));
   }
 
+  const placesNetPkr = Math.max(0, plan.totalNetCostPkr - plan.totalTransportPkr);
+  const safeBudget = Math.max(1, budgetPkr);
+  const placesPct = Math.min(100, Math.round((placesNetPkr / safeBudget) * 100));
+  const ridesPct = Math.min(100 - placesPct, Math.round((plan.totalTransportPkr / safeBudget) * 100));
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div className="stats-row">
-        <div className="stat-tile">
-          <span className="stat-label">Total cost</span>
-          <span className="stat-value num">Rs {plan.totalNetCostPkr.toLocaleString()}</span>
+      {/* Visual Budget Meter Bar */}
+      <div className="budget-meter-card">
+        <div className="budget-meter-top">
+          <div>
+            <span className="budget-total num">Rs {plan.totalNetCostPkr.toLocaleString()}</span>
+            <span className="quiet-meta num" style={{ marginInlineStart: '8px' }}>
+              of Rs {budgetPkr.toLocaleString()} budget ({plan.totalTravelMins} min drive)
+            </span>
+          </div>
+          {plan.totalOfferSavingsPkr > 0 && (
+            <span className="tag tag--warn num">
+              <Tag size={12} aria-hidden="true" />
+              Saved Rs {plan.totalOfferSavingsPkr.toLocaleString()} with offers
+            </span>
+          )}
         </div>
-        <div className="stat-tile">
-          <span className="stat-label">Left under Rs {budgetPkr.toLocaleString()}</span>
-          <span className="stat-value stat-value--accent num">
-            Rs {plan.budgetRemainingPkr.toLocaleString()}
+
+        <div className="budget-bar" role="img" aria-label={`Budget used: Rs ${plan.totalNetCostPkr} of Rs ${budgetPkr}`}>
+          <div className="budget-seg-places" style={{ width: `${placesPct}%` }} />
+          <div className="budget-seg-rides" style={{ width: `${ridesPct}%` }} />
+        </div>
+
+        <div className="budget-legend">
+          <span className="legend-swatch">
+            <span className="swatch-box swatch-box--places" />
+            <span className="num">Food & places: Rs {placesNetPkr.toLocaleString()}</span>
           </span>
-        </div>
-        <div className="stat-tile">
-          <span className="stat-label">Offers saved</span>
-          <span className="stat-value num">Rs {plan.totalOfferSavingsPkr.toLocaleString()}</span>
-        </div>
-        <div className="stat-tile">
-          <span className="stat-label">Total travel</span>
-          <span className="stat-value num">{plan.totalTravelMins} min</span>
+          <span className="legend-swatch">
+            <span className="swatch-box swatch-box--rides" />
+            <span className="num">Car rides: Rs {plan.totalTransportPkr.toLocaleString()}</span>
+          </span>
+          <span className="legend-swatch">
+            <span className="swatch-box swatch-box--left" />
+            <span className="num">Left over: Rs {plan.budgetRemainingPkr.toLocaleString()}</span>
+          </span>
         </div>
       </div>
 
@@ -44,9 +103,12 @@ export function PlanBoard({ plan, budgetPkr, language }: PlanBoardProps) {
         </div>
       )}
 
+      {/* Vertical Stop Timeline */}
       <div className="timeline">
         {plan.stops.map((stop, idx) => {
           const isOpen = Boolean(openStops[stop.stopNumber]);
+          const isFocused = focusedStopNumber === stop.stopNumber;
+
           const badgeClass =
             stop.status === 'completed'
               ? 'stop-badge stop-badge--done'
@@ -54,12 +116,14 @@ export function PlanBoard({ plan, budgetPkr, language }: PlanBoardProps) {
                 ? 'stop-badge stop-badge--updated'
                 : 'stop-badge';
 
-          const cardClass =
-            stop.status === 'completed'
-              ? 'stop-card stop-card--completed'
-              : stop.status === 'replaced'
-                ? 'stop-card stop-card--replaced'
-                : 'stop-card';
+          const cardClass = [
+            'stop-card',
+            stop.status === 'completed' ? 'stop-card--completed' : '',
+            stop.status === 'replaced' ? 'stop-card--replaced' : '',
+            isFocused ? 'stop-card--focused' : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
 
           const walkText =
             stop.walkingDemand === 'low'
@@ -80,7 +144,10 @@ export function PlanBoard({ plan, budgetPkr, language }: PlanBoardProps) {
                 </div>
               )}
 
-              <article className={cardClass}>
+              <article
+                className={cardClass}
+                onClick={() => onFocusStop(stop.stopNumber)}
+              >
                 <div className={badgeClass}>{stop.stopNumber}</div>
 
                 <div className="stop-body">
@@ -88,7 +155,10 @@ export function PlanBoard({ plan, budgetPkr, language }: PlanBoardProps) {
                     <span className="stop-time num">
                       {stop.arrivalTime} – {stop.departureTime}
                     </span>
-                    <span className="stop-name">{stop.venueName}</span>
+                    <span className="stop-name">
+                      <CategoryIcon category={stop.category} />
+                      <span>{stop.venueName}</span>
+                    </span>
                     {language !== 'en' && stop.venueNameLocal && (
                       <span className="quiet-meta">{stop.venueNameLocal}</span>
                     )}
@@ -107,7 +177,7 @@ export function PlanBoard({ plan, budgetPkr, language }: PlanBoardProps) {
                       </span>
                     )}
                     {stop.status === 'completed' && <span className="tag tag--green">Done</span>}
-                    {stop.status === 'replaced' && <span className="tag tag--accent">Updated</span>}
+                    {stop.status === 'replaced' && <span className="tag tag--warn">Swapped</span>}
                   </div>
 
                   {isOpen && (
@@ -119,7 +189,7 @@ export function PlanBoard({ plan, budgetPkr, language }: PlanBoardProps) {
                       </span>
                       {stop.rejectedOffers.length > 0 && (
                         <span>
-                          Skipped offer: {stop.rejectedOffers[0].title} ({stop.rejectedOffers[0].reason})
+                          Skipped invalid offer: {stop.rejectedOffers[0].title} ({stop.rejectedOffers[0].reason})
                         </span>
                       )}
                     </div>
@@ -131,7 +201,10 @@ export function PlanBoard({ plan, budgetPkr, language }: PlanBoardProps) {
                   <button
                     type="button"
                     className="text-link-btn"
-                    onClick={() => toggleStop(stop.stopNumber)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleStop(stop.stopNumber);
+                    }}
                   >
                     {isOpen ? 'Less' : 'Details'}
                     {isOpen ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
